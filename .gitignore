@@ -1,0 +1,10 @@
+*.exe
+*.obj
+*.cso
+*.pdb
+*.stl
+*.partial
+*.zip
+*.bmp
+/*.png
+/.vs/
