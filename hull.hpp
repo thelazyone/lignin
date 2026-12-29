@@ -1,8 +1,10 @@
 // Marching cubes with face connectivity generated from the corner signs.
 // Only crossing cells emit triangles. Shared faces use the same centre test.
 #include <vector>
+#include <functional>
 namespace hull {
 constexpr int B=600,Ht=1440;
+int intervals(int scale){return 160*scale+std::max(0,int(ceilf(cfg.length*1.6f))-160);}
 int Z=164,baseLayer=0;
 double gridSeconds=0;
 int S=72,A=72*72;
@@ -17,7 +19,7 @@ struct Vertex {V p,n;};
 std::vector<float> field;
 unsigned color[B*Ht];
 std::vector<Vertex> triangles;
-V grad(int i){return {(field[i+1]-field[i-1])*cfg.quality/cfg.transverse,(field[i+S]-field[i-S])*cfg.quality/cfg.transverse,(field[i+A]-field[i-A])*100/cfg.length};}
+V grad(int i){return {(field[i+1]-field[i-1])*cfg.quality/cfg.transverse,(field[i+S]-field[i-S])*cfg.quality/cfg.transverse,(field[i+A]-field[i-A ])*100*cfg.axialScale/cfg.length};}
 void extract(int first=1,int stop=-1){
  if(stop<0)stop=Z-2;
  const int offsets[]={0,1,S+1,S,A,A+1,A+S+1,A+S};
@@ -122,7 +124,8 @@ void init(const std::wstring& path){
 }
 // Separable squared Euclidean distance transform. Store the lower envelope
 // of one parabola per finite site. Voxel pitches are physical millimetres.
-void distanceTransform(std::vector<float>& d,int nx,int ny,int nz,float xy,float dz){
+using FillProgress=std::function<void(float)>;
+void distanceTransform(std::vector<float>& d,int nx,int ny,int nz,float xy,float dz,const FillProgress& report,float base){
  const int dim[]={nx,ny,nz},stride[]={1,nx,nx*ny};
  for(int axis=0;axis<3;axis++){
   int a=(axis+1)%3,b=(axis+2)%3,n=dim[axis],s=stride[axis];
@@ -130,6 +133,7 @@ void distanceTransform(std::vector<float>& d,int nx,int ny,int nz,float xy,float
   std::vector<float> start(n),cost(n);
   std::vector<int> site(n);
   for(int j=0;j<dim[a];j++)for(int k=0;k<dim[b];k++){
+   if(report && k==0 && j%16==0)report(base+.1f*(axis+float(j)/dim[a]));
    float* row=d.data()+j*stride[a]+k*stride[b];
    int last=-1;
    for(int i=0;i<n;i++){
@@ -153,12 +157,12 @@ void distanceTransform(std::vector<float>& d,int nx,int ny,int nz,float xy,float
  }
 }
 int filledSamples=0;
-void fillConcavities(float radius){
+void fillConcavities(float radius,const FillProgress& report={}){
  filledSamples=0;
  if(radius<=0)return;
  float xy=pitch*cfg.transverse/cfg.quality,dz=pitch*cfg.length/(100*cfg.axialScale);
  int x0=S,x1=0,y0=S,y1=0;
- for(int i=0;i<int(field.size());i++)if(field[i]<0){
+ for(int i=0;i<A*Z;i++)if(field[i]<0){
   int x=i%S,y=(i/S)%S;
   x0=std::min(x,x0);x1=std::max(x,x1);y0=std::min(y,y0);y1=std::max(y,y1);
  }
@@ -167,23 +171,26 @@ void fillConcavities(float radius){
  int nx=x1-x0+1+2*pad,ny=y1-y0+1+2*pad,nz=Z+2*pz,area=nx*ny;
  auto index=[&](int x,int y,int z){return (z+pz)*area+(y-y0+pad)*nx+x-x0+pad;};
  const float inf=1e9f;
+ if(int64_t(area)*nz>INT_MAX)throw std::runtime_error("Fill grid too large. Reduce the fill radius or resolution.");
  std::vector<float> d(area*nz,inf);
  for(int z=0;z<Z;z++)for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
   if(field[z*A+y*S+x]<0)d[index(x,y,z)]=0;
- distanceTransform(d,nx,ny,nz,xy,dz);
+ distanceTransform(d,nx,ny,nz,xy,dz,report,.06f);
  // The entire padded boundary is connected to open air. Flood only ball
  // centres reachable from it, excluding sealed pockets and narrow necks.
  std::deque<int> queue;
  auto visit=[&](int i){if(d[i]>radius*radius){d[i]=-1;queue.push_back(i);}};
  visit(0);
+ size_t visited=0;
  while(!queue.empty()){
+  if(report && (++visited%262144)==0)report(.36f+.28f*float(visited)/d.size());
   int i=queue.front(),x=i%nx,y=i/nx%ny;queue.pop_front();
   if(x)visit(i-1);if(x+1<nx)visit(i+1);
   if(y)visit(i-nx);if(y+1<ny)visit(i+nx);
   if(i>=area)visit(i-area);if(i+area<int(d.size()))visit(i+area);
  }
  for(float& v:d)v=v<0?0:inf;
- distanceTransform(d,nx,ny,nz,xy,dz);
+ distanceTransform(d,nx,ny,nz,xy,dz,report,.65f);
  // Leave a shallow witness groove and a sampling allowance. Never carve
  // away existing wood or move the outer surface outside the original bounds.
  float reach=radius+std::max(.34f,std::max(xy,dz));
@@ -197,15 +204,21 @@ void fillConcavities(float radius){
 }
 int builds=0;
 void update(){
- static float last[43]={};
 
  float key[]={cfg.v[1],cfg.v[2],cfg.v[3],cfg.branch[0],cfg.branch[1],cfg.branch[2],cfg.branch[3],cfg.branch[4],cfg.warp[0],cfg.warp[1],cfg.length,cfg.diameter,
               cfg.wear[0],cfg.wear[1],cfg.wear[2],cfg.wear[3],cfg.enabled,cfg.v[4],cfg.v[5],cfg.weather,
               cfg.surface[0],cfg.surface[1],cfg.surface[2],cfg.quality,cfg.spots[0],cfg.spots[1],cfg.spots[2],cfg.spots[3],cfg.extension,
-              cfg.damage[0],cfg.damage[1],cfg.damage[2],cfg.damage[3],cfg.damage[4],cfg.damage[5],cfg.damage[6],cfg.damage[7],cfg.strain,cfg.passes,cfg.manual,cfg.tip,cfg.sideWear,cfg.coreDensity};
+              cfg.damage[0],cfg.damage[1],cfg.damage[2],cfg.damage[3],cfg.damage[4],cfg.damage[5],cfg.damage[6],cfg.damage[7],cfg.strain,cfg.passes,cfg.manual,cfg.tip,cfg.sideWear,cfg.coreDensity,
+              cfg.trim[0],cfg.trim[1],cfg.trim[2],cfg.trim[3],cfg.trim[4],cfg.trim[5],cfg.trim[6],cfg.trim[7],cfg.cutWear,cfg.radialChop,cfg.miscuts,cfg.misalignment,cfg.pointSeed,cfg.pointVariation,
+              cfg.scars[0],cfg.scars[1],cfg.scars[2],cfg.scars[3],cfg.scars[4],cfg.scars[5],cfg.scars[6],cfg.pitRadius,
+              cfg.sawn,cfg.sawAngle,cfg.board[0],cfg.board[1],cfg.board[2],cfg.board[3]};
+ static float last[sizeof(key)/sizeof(float)]={};
  bool same=builds && !memcmp(last,key,sizeof(key));
  if(same)return;
- if(S!=72*int(cfg.quality)||field.empty()){
+ int layers=intervals(1);
+ cfg.axialScale=layers/160.f;
+ if(S!=72*int(cfg.quality)||Z!=layers+4||field.empty()){
+  Z=layers+4;
   S=72*int(cfg.quality);A=S*S;field.resize(A*Z);
   grid.init(72*S,Z*int(cfg.quality),DXGI_FORMAT_R32_FLOAT);
  }
@@ -214,7 +227,10 @@ void update(){
  grid.run(field.data(),72*S*4);cfg.inspect=0;
  gridSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
  extract();
- if(triangles.empty())throw std::runtime_error("Empty hull");
+ if(triangles.empty()){
+  // A cut may miss the wood after a seed or diameter change.
+  vertices.Reset();memcpy(last,key,sizeof(key));builds++;return;
+ }
  D3D11_BUFFER_DESC b={};b.ByteWidth=UINT(triangles.size()*sizeof(Vertex));b.StructureByteStride=sizeof(Vertex);
  b.BindFlags=D3D11_BIND_SHADER_RESOURCE;b.MiscFlags=D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;b.Usage=D3D11_USAGE_IMMUTABLE;
  D3D11_SUBRESOURCE_DATA src={triangles.data(),0,0};
@@ -226,6 +242,7 @@ void update(){
 }
 void draw(){
  update();
+ if(triangles.empty()){std::fill_n(color,B*Ht,0xffeeeeee);return;}
  ctx->VSSetShader(vertex.Get(),nullptr,0);ctx->PSSetShader(fragment.Get(),nullptr,0);
  ctx->VSSetConstantBuffers(0,1,buf.GetAddressOf());ctx->VSSetShaderResources(0,1,vertices.GetAddressOf());
  ctx->RSSetState(raster.Get());
@@ -237,10 +254,3 @@ void draw(){
  ctx->VSSetShader(vs.Get(),nullptr,0);ctx->PSSetShader(ps.Get(),nullptr,0);
 }
 }
-
-
-
-
-
-
-

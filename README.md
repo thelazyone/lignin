@@ -1,14 +1,73 @@
-# Heartwood - Fibre damage
+# Lignin - Fibre damage
 
-Launch HeartwoodExport.exe beside inspect.hlsl, magnify.hlsl and the six compiled shaders (inspect, magnify, cuts, shade, fault and peel). Use this executable with the new shaders. Previous versions have a different parameter layout. build.cmd rebuilds the executable and shaders using Visual Studio 2022 Community and the Windows SDK.
+Launch Lignin.exe beside inspect.hlsl, magnify.hlsl and the eight compiled shaders (inspect, magnify, cuts, shade, fault, seedCS, widenCS and peelCS). Use this executable with the new shaders. Previous versions have a different parameter layout. build.cmd rebuilds the executable and shaders using Visual Studio 2022 Community and the Windows SDK.
+
+## Presets
+
+Presets > Save preset as stores the current model, seeds, camera, cut, weathering and export settings in a named .lignin file. Load preset restores that snapshot. Editing a loaded preset updates only the autosaved session. Choose another name to keep both.
+
+## Sawmill
+
+Open Sawmill from the menu bar. The section shows the parent growth field before trimming or weathering. Drag to redraw the selected rectangle and right-drag to reposition it. Ctrl-drag adds an independent rectangle. Overlap is allowed. The selector switches between planks. The selected rectangle is teal and the others are brown. Edit width, thickness, centre and rotation for a precise cut. The slider changes the section height. The straight cut spans the full length.
+
+Live edges widens the rectangle beyond the stock. For a single natural edge, extend one side outside the trunk. Next knot visits an embedded branch. Face knot aligns the broad face with that branch and moves the saw plane through its axis. Apply plank opens the face in Side view. Restore trunk removes the saw planes.
+
+The plank is the intersection of the tree and saw planes before peeling. A very thin or off-centre cut can break into disconnected pieces, especially with bends, pointing, heavy weathering or other seeds. Check the preview and exported mesh. Batches reuse the same rectangle in world coordinates.
+
+Export all planks opens the export dialog directly. Choose the first seed and seed count to write a separate STL per plank per seed. The estimate uses the selected plank as a representative sample. Apply plank retains the list for sessions and presets and opens the selected plank. Cancel discards unapplied changes. Run Lignin.exe --test-planks for an overlapping two-plank, two-seed export check.
+
+The branch and trunk are joined in growth coordinates with a smooth minimum before evaluating rings, hardness and weathering. The parent fibre coordinates bend laterally and radially over several branch radii. The tensor's longitudinal axis follows the derivative of this same map, and the wear simulation samples its weak bundles. The join weights blend branch and stem contributions near the pith. At a degenerate radial direction the transverse tensor eigenvalues converge.
+
+Run Lignin.exe --test-sawmill for the seed, oriented cut, live edge, preset round trip and knot preview checks.
+
+## Session and trim
+
+The viewer saves model settings, trim, camera, selected panel and export options in lignin.ini beside the executable after a short pause and on close. Normal launches restore this file. It is local and ignored by Git. To make a session the project default, copy its contents into defaults.ini. Reset reloads those defaults. The last session takes precedence at startup. Tests and export workers leave the session alone.
+
+Length ranges from 30 to 500 mm. Branches accepts zero to twelve stubs. Select a numbered end for its close-up.
+
+Chop affects both ends. Point affects the top. Select Chop or Point to see its controls. Use the adjacent On or Off buttons to toggle each operation separately. Both off leaves a flat end. Both on runs Chop, weathering, Point and then Cut wear. A steep point can remove all traces of an earlier shallow chop. To see both, try one through cut about 8 mm deep with a 90 degree tip on 20 mm stock.
+Chop removes material before heavy weathering, so both levels and the step between them age together. Through cut removes everything beyond a straight line across the end. Rim chip removes a shallow piece with sides aimed at the pith. A short back edge limits its reach to 10–46% of the nominal radius. Bite width adjusts the opening and reach together. Through cut uses the same slider to move the chord. Chop depth, Hits, Variation and Chop seed control the strikes.
+
+Point cuts three to twelve angled faces after weathering. Tip angle is the included angle in degrees. Cut wear applies one shallow finishing pass to the point and defaults to 35%. Miscuts places strikes at seeded heights along the taper. Each strike has its own seeded azimuth around the stem and can land on a ridge between facets. Each entry climbs towards the pith more gently than the main facet, then steepens into an almost vertical fracture. Higher values introduce shorter strikes farther up the point. Each break runs into the sloping facet before reaching the pith. Cut wear removes weak fibres from the fresh faces and gives extra wear to exposed seams, including when ring erosion is off. Misalignment offsets the planes and leaves a tilted, blunted tip. These controls start at zero. Point seed and Variation are independent of Chop. Changing the point reuses the aged volume. Chop depth is limited to 44% of stem length per end. Point depth is limited to 72%.
+
+## Cuts
+
+Cuts follows Trim in the panel. Cut count starts at zero to preserve older sessions. Choose up to 24 marks along the stem. One slope has a steep stop and a diagonal ramp to the surface. V notch cuts a ramp on either side. Mixed selects a profile per cut. Depth and Ramp length are in millimetres. Max tilt bounds the angle across the stem. Variation affects depth and ramp size. Cut seed changes the positions and profiles independently of the wood. Increasing count keeps the existing marks in place.
+
+Select Next cut to turn the side view and hull toward successive marks. Select the numbered button to return to the current mark. Depth is measured from the unweathered stem and capped to protect the core. Branches, old chops and splits can intersect cuts. The cuts enter the same volume as old chops, so the peel passes can round their exposed lips and shelter the recesses. Final pointing can remove a mark near the end.
+
+Chop applies to both ends before weathering. Each end gets its own strike pattern from the chop seed. Point still affects only the top after weathering.
 
 ## Model and export
 
-Use the always-visible Seed slider (1 to 100). A fixed seed reproduces the same medium and fine warps, stock drift, weak fibre patches, pits and fault searches on the same renderer. Manual cut angles remain under your control. Core ring density ranges from 1 to 8. The local spacing at radius r is the nominal pitch divided by 1 + (density - 1) exp(-r / (0.16 R)), where R is the stem radius. The shader integrates this density to place rings. At the default 5x and 2 mm pitch, local spacing grows smoothly from 0.4 mm towards 2 mm.
+In Erosion > Weak spots, Pit widening spreads strong defects into neighbouring fibres before peeling. Set it to 0 mm for the original profile. Spot spacing controls where defects occur.
 
-Choose 1x, 3x, 5x or 10x relative to the 72 by 72 preview with 160 axial intervals. The fine live hull increases XY only. Export refines all three axes and uses a 768 by 768 peeling grid per end for 5x and 10x. The panel estimates triangle count from the live mesh orientations, file size from the 50-byte STL records, and time from the preview sampling time plus estimated per-voxel processing costs. RAM is an approximate working budget. Actual runtime, peak memory and file size depend on hardware, shape and fill.
+STL output size defaults to 10% for both single files and batches. Set 100% for model dimensions or up to 1000% to enlarge. This multiplies only the final vertex coordinates. Sampling, fill and decimation still use model dimensions. A nominal 474 mm stick at 10% is 47.4 mm before accounting for cuts and wear.
 
-Save binary STL writes coordinates in millimetres. STL does not store units. The export worker takes a snapshot, so edits affect only subsequent exports. Progress and cancellation are available in Model and export. Cancellation is checked between stages and batches. The temporary file is moved into place only on success. Unfilled exports stream groups of slices with a three-plane overlap. The optional fill needs the complete voxel field and can require several gigabytes at 10x. Try 3x or 5x for the first filled export.
+Small STL selects a 60,000-triangle target while keeping the sampling scale. This is about 3 MB for a binary STL. The file size is 84 bytes plus 50 bytes per triangle. The selected scale affects processing time, memory and fine detail. The target affects the final triangle count. Existing sessions keep their saved target until you select a new one.
+
+The Seed slider (1 to 100) controls the centreline phases and frequency, branch attachment heights, angles and sizes, growth irregularity, fibre variation, warps, stock drift, defects and fault searches. Independent draws per branch keep existing attachments stable as you change the branch count. Manual cuts keep their chosen angle. Their small deviations follow the seed.
+
+Core ring density varies only the soft gaps. Hard width stays fixed in millimetres. The soft gap at the end of each hard band starts at Outer soft gap divided by the square of Core ring density. Up to 20 mm diameter, the minimum gap stays constant through 28% of the radius and opens smoothly to the full outer gap by 94%. Above 20 mm, both distances grow with the square root of the diameter ratio. At 40 mm diameter the minimum-gap region extends to 3.96 mm from the pith, with full spacing by 13.29 mm. With the defaults the hard bands are 1.6 mm wide, separated by 0.016 mm in the core and 0.4 mm near the rim. Very narrow soft gaps blend into the hard material. Ring resistance defaults to 0.70.
+
+Branches reports the attachment heights in millimetres from the base. Each branch searches the usable stem length and full circumference. Azimuth rotates the layout. The placement search favours separated roots, with headroom for the angled stubs.
+
+Choose 1x, 3x, 5x, 10x, 15x or 20x. The grid has 72 times the selected scale across each horizontal axis and 160 times the scale along Z, plus 1.6 extra axial intervals per mm beyond 100 mm. Fine hull increases XY only. Plank exports crop unused XY margins on the same sampling lattice. At 5x and higher, the export worker resamples the wear field at finer physical spacing in overlapping Z bands. Cubic reconstruction smooths transitions across the wear voxels. Point and saw planes are evaluated separately. Higher sampling costs time and memory even when the final triangle target stays fixed. The panel estimates triangle count from the live mesh orientations, file size from the 50-byte STL records, and time from the preview sampling time plus estimated per-voxel processing costs. RAM is an approximate working budget. Actual runtime, peak memory and file size depend on hardware, shape and fill.
+
+Target triangles defaults to 250,000. Move the slider fully left for the original mesh, or select a target from 10,000 to 2 million. Simplification runs only on export, after optional filling and extraction. It welds identical vertices across batches, weights plane error by area and local variation in normals, and fits a new position to the incident planes. A bounded two-pass smoothing step reduces residual faceting on smooth patches and protects sharp seams. Set the triangle target to zero to bypass both simplification and mesh smoothing. It checks neighbouring connectivity and rejects triangles that would flip or turn more than 60 degrees in a step. The final count can exceed the target if no safe collapses remain. A target above the original count leaves the mesh at its original resolution.
+
+The progress bar shows the current stage and approximate work completed. During simplification it tracks triangles removed relative to the requested reduction. Time and memory are estimates. Thin features may lose detail, so inspect the exported mesh before printing. Build check-stl.exe using check-stl.cmd and pass it a filename to check edge counts, winding and signed volume.
+
+Save binary STL writes coordinates in millimetres. STL does not store units. The export worker takes a snapshot, so edits affect only subsequent exports. Progress and cancellation are available in Model and export. Cancellation is checked between stages and batches. The temporary file is moved into place only on success. Unfilled exports stream groups of slices with a three-plane overlap. Decimation stores the indexed surface in memory. Large filled exports use overlapping bands with shared crossing planes to bound memory. The local flood fill can treat long enclosed cavities crossing a band boundary as open. Decimation still holds the whole indexed surface in memory.
+
+## Batch STL export
+
+Model and export opens a window with a preview of the current model, the seed range and mesh settings. Choose 1 file for a single seed or increase Seed count for a batch. Select a folder and press Start export. The progress bar covers the entire queue and shows the active seed and stage. The dialog starts at the current main seed and proposes up to five consecutive files. Enter a first seed and a count within 1 to 100 and select an existing folder. The dialog previews filenames and estimates combined time and disk size from the current model. RAM is an estimate for a single worker.
+
+Each file uses the original model and export settings with a different main seed. The main seed varies both chop patterns, the point, miscuts and side cuts. Each local seed varies its own operation with the main seed held fixed. Older sessions keep their parameters and generate new cut patterns. For example, starting at 9 with three files and 5x sampling produces Lignin-009-5x.stl through Lignin-011-5x.stl. The batch runs one file at a time. The same settings apply to every file in the queue. A conflict with an existing filename prevents the batch from starting. A failure during export stops the queue at that seed. Cancel batch keeps completed STL files.
+
+For approximately 3 MB per stick, select Small STL before opening Batch STL. The default saved target of 250,000 triangles can produce about 12.5 MB per file.
 
 ## Export fill radius
 
@@ -20,17 +79,17 @@ The post-process computes the Euclidean clearance of air voxels in millimetres, 
 
 Choose Manual to set the starting angle, count and tip radius at the selected end before peeling. Tip radius is a percentage from pith to rim. Propagation controls axial reach and can drive the cut through the diameter at high settings. Select Faults to restore the strain-based searches.
 
-The viewer opens on the top end with two automatic fault searches, 14 passes and fill disabled. Use --grain for the unfilled preset with no splits. Use Home to see the full stick. Use --split for the fault preset. The Split button in the top toolbar compares before and after. The Split on switch in Pits and splits changes the geometry.
+The viewer opens on the top end with two automatic fault searches, 22 passes and fill disabled. Use --grain for the unfilled preset with no splits. Use Home to see the full stick. Use --split for the fault preset. The Split button in the top toolbar compares before and after. The Split on switch in Pits and splits changes the geometry.
 
 Each fault search tests 64 seeded candidates. The first targets the selected end, the second the side, the third the opposite end and the fourth another side region. Angle bias centres each angular search. Change Seed under Erosion and Weak spots to move the candidates. Strain is a dimensionless loading control. Each candidate compares restrained shrinkage against local toughness using ring resistance, fibre density, mismatch over five points along the grain and edge exposure. The strongest candidate in each search opens only above its threshold. This approximates fracture initiation without solving elasticity or moving the surrounding material.
 
 Propagation grows a wedge inward and along the fibres in both directions from the fault. The first search can split the whole model. Try one search, 100% propagation and a 2.8 mm rim opening with the default seed and Fine hull. Narrow gaps can bridge on the sampled grid.
 
-Peel passes advances both main ends on two 384 by 384 grids of fibre columns. Each pass reads the previous heights at four distances along each of eight directions and samples three positions along each fibre. Exposed rims and split lips recede faster. Sheltering slows wear inside recesses. Fibre wear scales each pass. Use Pits and splits to set 0 to 120 passes. Turn off Split on to isolate peeling. All columns can recede. Open shoulders are exposed to extra wear, while tall neighbours shelter recessed material. The outer wall clearance is estimated at the original cut. Set passes to zero to isolate ring erosion. The side and branch stubs retain their previous wear models. This local occlusion approximation cannot form undercuts within a single column.
+Peel passes runs 0 to 120 iterations on the flat or chopped stock. The GPU builds a 3D signed field containing the branches, stub cuts and cracks, with a susceptibility value for each voxel. Each pass carries forward local damage. A receding weak neighbour reduces support for adjacent fibres and increases their susceptibility on the next pass. Each pass estimates the current surface crossing and tests 26 directions at three distances. The most obstructed sample on each ray determines visibility, so nearby walls shield the air beyond them. Open edges recede faster. Sheltering increases the protection of recesses. Zero retains the geometric visibility test. A flat face sees roughly half the sky. Decay there is concentrated in weak bundles and isolated defects. The same rule acts on every exposed surface present before any final pointing. Wood coordinates determine the material strength. Set passes to zero to isolate ring erosion.
 
-Select Side and Shaded to inspect pits. Pit size variation increases the size and depth of occasional pockets along the fibres. Pit depth sets their depth scale. Both sliders enable weathering. Use Weak spots to change the seed, spacing and length.
+Pit size variation changes the spread of weak pockets. Pit depth scales their susceptibility. Actual depth depends on exposure, fibre wear and the number of passes.
 
-Run HeartwoodExport.exe --cuts or use Branches and Cut length to move all stub ends together. Short cuts rotate toward the local trunk tangent and leave a small lip. Longer cuts become perpendicular to the branch axis.
+Run Lignin.exe --cuts or use Branches and Cut length to move all stub ends together. Short cuts rotate toward the local trunk tangent and leave a small lip. Longer cuts become perpendicular to the branch axis.
 
 The --side preset compares the original side on the left with the worn side on the right. The model uses neutral grey shading. Select Shaded for the entire worn face. Use Hardness to find weaker material (dark) and Depth to show the calculated local recession in mm (dark means more). The split uses the same surface sample and lighting for both halves. Turn off Erosion and Weathering separately to isolate each effect.
 
@@ -38,15 +97,15 @@ Use the mouse wheel over either view to zoom toward the pointer, up to 12x. Drag
 
 ## Wear
 
-Erosion controls ring-dependent end wear and a lighter amount of radial wear. The outer ring pitch defaults to 2 mm. Spacing is controlled by Core ring density. Hard band defaults to 80% and can reach 90%. End erosion defaults to 0.23 mm and can reach 2 mm. The profile has a narrow smooth transition between a resistant plateau and a soft groove. Cap hardness and fault tests use finite patches in the two transverse material coordinates, with much slower changes along the fibre. There is no angular strength term on the end grain. Ends isolates the top, bottom and each branch cut. Turn on Split to inspect the relief without any wood pigment.
+Ring erosion sets the initial allowance on all exposed surfaces and ranges from 0 to 2 mm. Ring resistance protects the hard bands. Fibre wear scales the iterative weathering. Adjust Peel passes in Erosion or Pits and splits.
 
-Select Erosion then Weak spots to inspect longitudinal weathering. Spot spacing and length control the material-space distribution of tapered weak bundles. Localisation at zero restores continuous fibre variation. Increasing it concentrates the wear into patches. Seed changes their deterministic locations. The local fibre label also varies across radial layers, so a gently drifting envelope can expose different bundles. Inside collars, strength is sampled in both directions along L. Side fibre wear scales the longitudinal grooves from 0 to 5 times the fibre wear setting. Pits have a separate depth. The side uses a local three-column approximation. At zero End erosion the central cut face stays flat away from cracks while rim and crack lip wear continue.
+Select Erosion then Weak spots to adjust the material-space distribution of susceptible bundles. Spot spacing and length control the patch scale. Some sparse defects can pit even hard wood. The additional soft-wood groups occupy a single soft band between hard rings. They extend farther radially than tangentially and fade at the band edges. Each ring has a separate random pattern. Fibre contrast sets how strongly local fibre weakness affects the rate.
 
 ## Resolution and limitations
 
-Fine hull has 216 by 216 by 164 scalar samples. Preview hull has 72 by 72 by 164. At 20 mm nominal diameter this gives transverse steps of 0.208 and 0.625 mm respectively. The axial step remains 0.625 mm at 100 mm length. Very narrow relief is filtered on the mesh and partially represented in shading. Zoom does not add triangles. Close-ups resample the underlying field at 1440 by 1440, with centred differences and downsampling to 720 by 720. Side is a front-facing height approximation. Its depth values are modelled local recession, not a metrology measurement. The inspector does not produce a print-certified mesh.
+At 100 mm length Fine hull has 216 by 216 by 164 samples and Preview hull has 72 by 72 by 164. Interactive weathering uses about 0.234 mm voxels at the default dimensions. Export can refine this to about 0.088 mm at 20x. Extremely fine details still depend on the triangle target and simulation pitch. Close-ups project the surface along a viewing ray and can hide undercuts. Rotate the hull to inspect them. Local exposure approximates shelter and does not model water transport or distinguish a sealed cavity from an open one. Check exported meshes before printing.
 
-Run HeartwoodExport.exe --test for field, visibility, mesh, seed, hardness and zoom checks. See export-panel.png, grain-hard.png, grain.png and deep.png for rendered examples.
+Run Lignin.exe --test for field, visibility, mesh, seed, hardness and zoom checks. The occlusion.partial report compares one pass on a flat face, a rim and a sheltered groove of identical material. It also checks for localized pit loss on a hard face. Use --test-wear to compare a flat-ended copy of your session at 0, 14, 60 and 120 passes. The wear.partial report measures radius changes at grid resolution in the middle half of the stem. See export-panel.png, grain-hard.png, grain.png and deep.png for rendered examples.
 
 ## Earlier versions
 ### Surface grain
@@ -142,16 +201,3 @@ material(p) removes the moving centre, twist, taper and ellipticity, then applie
 Shader derivatives use centred differences with a 0.005 mm half-step. Rows of the frame are L,R,T in world coordinates. Tensor rows and columns are X,Y,Z. The eigenvalues distinguish directions for inspection only. At rho < 0.0001 mm only L is meaningful. This is one continuous branch with no knots, mechanics, cracks or mesh extraction.
 
 HeartwoodSections.exe --test runs offscreen, writes slice.bmp and yz.bmp and exits with zero on success. It checks rendered contrast, 200 samples for frame orthonormality, orientation and tensor eigenpairs, and the pith location and 13 rotated probes against equivalent XY samples. The fixed 720 px viewport reads back to a desktop bitmap on edits. No performance benchmark has been run.
-
-
-
-
-
-
-
-
-
-
-
-
-

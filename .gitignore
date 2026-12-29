@@ -8,3 +8,6 @@
 *.bmp
 /*.png
 /.vs/
+/lignin.ini
+/Presets/
+/batch.res
