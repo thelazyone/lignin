@@ -1,13 +1,46 @@
+# MSVC, resource compiler and compiled HLSL shaders
 *.exe
 *.obj
+*.res
 *.cso
 *.pdb
+*.ilk
+*.idb
+*.pch
+*.ipch
+*.tlog
+*.lastbuildstate
+*.iobj
+*.ipdb
+*.exp
+*.lib
+*.dll
+*.dmp
+/[Dd]ebug/
+/[Rr]elease/
+/x64/
+/x86/
+/build/
+/out/
+
+# Visual Studio and Windows local files
+.vs/
+*.vcxproj.user
+*.suo
+*.VC.db
+*.VC.opendb
+Thumbs.db
+Desktop.ini
+
+# Local settings and presets
+/lignin.ini
+/defaults.ini
+/Presets/
+
+# Mesh exports, test runs, screenshots and packaging
+/batch-check-*/
 *.stl
 *.partial
-*.zip
 *.bmp
 /*.png
-/.vs/
-/lignin.ini
-/Presets/
-/batch.res
+*.zip

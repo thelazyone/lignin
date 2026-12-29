@@ -39,3 +39,4 @@
 #define MENU_LOAD 402
 #define MENU_MILL 403
 #define MENU_TRUNK 404
+#define MENU_MAKER 405

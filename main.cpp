@@ -284,13 +284,14 @@ float wearPitch(int k){
  if(k<5)return live;
  return std::min(live,std::max(.070f,span/(192+16*k)));
 }
-void ageStock(){
+void ageStock(UINT requestedWidth=0){
  static UINT width=0,depth=0;
  const float span=45*cfg.transverse;
  // Isotropic voxels, including along Z. Bound memory on long stems.
  float pitch=cfg.exportPitch>0?cfg.exportPitch:wearPitch(1);
  UINT w=8*UINT(ceilf(span/(8*pitch))),d=4*UINT(ceilf(cfg.length/(4*pitch))+4);
  if(cfg.exportPitch>0)d=UINT(cfg.weatherLayers);
+ if(requestedWidth)w=requestedWidth;
  ID3D11ShaderResourceView* empty=nullptr;
  ctx->PSSetShaderResources(2,1,&empty);
  if(width!=w || depth!=d){
@@ -898,6 +899,16 @@ LRESULT CALLBACK events(HWND win,UINT msg,WPARAM wp,LPARAM lp){
    case MENU_SAVE:session::choosePreset(win,true);break;
    case MENU_LOAD:session::choosePreset(win,false);break;
    case MENU_MILL:mill::open(win);break;
+   case MENU_MAKER:{
+    auto path=session::location(L"LigninMaker.exe");
+    STARTUPINFOW start{sizeof(start)};PROCESS_INFORMATION proc{};
+    if(!session::save(session::location(L"lignin.ini")))
+     MessageBoxW(win,L"Could not save current settings for Maker.",L"Lignin",MB_ICONWARNING);
+    else if(CreateProcessW(path.c_str(),nullptr,nullptr,nullptr,FALSE,0,nullptr,nullptr,&start,&proc)){
+     CloseHandle(proc.hThread);CloseHandle(proc.hProcess);
+    }else MessageBoxW(win,L"Cannot launch LigninMaker.exe. Run build.cmd.",L"Lignin",MB_ICONWARNING);
+    break;
+   }
    case MENU_TRUNK:cfg.sawn=0;break;
    default:return DefWindowProcA(win,msg,wp,lp);
   }
@@ -1967,6 +1978,9 @@ int testMill(HWND win){
  return 0;
 }
 
+#ifdef LIGNIN_MAKER
+#include "maker.hpp"
+#else
 int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR args,int){
  bool testing=strstr(args,"--test")!=nullptr;
  try{
@@ -2192,6 +2206,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR args,int){
   AppendMenuW(presets,MF_STRING,MENU_LOAD,L"&Load preset...");
   AppendMenuW(menu,MF_POPUP,(UINT_PTR)presets,L"&Presets");
   AppendMenuW(menu,MF_STRING,MENU_MILL,L"&Sawmill...");
+  AppendMenuW(menu,MF_STRING,MENU_MAKER,L"&Maker...");
   AppendMenuW(menu,MF_STRING,MENU_TRUNK,L"&Restore trunk");
   AdjustWindowRect(&r,style,TRUE);
   auto win=CreateWindowA(wc.lpszClassName,"Lignin",style,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,menu,h,nullptr);
@@ -2200,3 +2215,5 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR args,int){
   MSG m;while(GetMessage(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessage(&m);}return 0;
  }catch(std::exception& e){if(!testing)MessageBoxA(nullptr,e.what(),"Lignin",MB_ICONERROR);return 1;}
 }
+
+#endif

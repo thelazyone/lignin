@@ -34,14 +34,27 @@ float bundleRate(float2 uv,float h,float chart,float3 ring,float soft){
     return rate+window*strength*loss;
 }
 
+#ifdef LIGNIN_MAKER
+Texture3D<float> partDistance:register(t3);
+#endif
 RWTexture3D<float2> nextWood:register(u0);
 [numthreads(8,8,4)]
 void seedCS(uint3 id:SV_DispatchThreadID){
     uint w,h,d;nextWood.GetDimensions(w,h,d);
     float3 p=(float3(id)+.5-.5*float3(w,h,d))*voxelPitch+float3(0,0,exportPitch>0?weatherCentre:.5*stemLength);
+#ifdef LIGNIN_MAKER
+    float shape=partDistance.Load(int4(id,0));
+    if(shape>1.5*voxelPitch){nextWood[id]=float2(1.5,0);return;}
+    // Work on a grid local to the part. Board.xy places it in log space.
+    p.xy+=board.xy;
+#endif
     float2 uv=material(p);
     Growth g=growth(p,uv,0,0);
+#ifdef LIGNIN_MAKER
+    float sd=sideCuts(p,max(shape,length(p.xy)-stemRadius));
+#else
     float sd=beforePeeling(p,uv,g);
+#endif
     if(sd>1.5*voxelPitch){nextWood[id]=float2(1.5,0);return;}
     sd+=growthLoss(g);
     float3 ring=ringAt(g.age);float soft=1-resistance*ringHard(ring,.36*voxelPitch);

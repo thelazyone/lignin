@@ -390,6 +390,7 @@ float trimDepth(float2 xy,bool lower){
     if(!lower && pointed())depth=max(depth,pointField(xy,0).x);
     return min(.72*stemLength,depth);
 }
+float sideCuts(float3 p,float d);
 float beforePeeling(float3 p,float2 uv,Growth g){
     float d=untrimmed(p,uv,g);
     // Straight saw planes in world space. Keep the parent tree's material
@@ -401,6 +402,9 @@ float beforePeeling(float3 p,float2 uv,Growth g){
         d=max(d,max(q.x,q.y));
     }
     if(chopped())d=max(d,oldBlade(p));
+    return sideCuts(p,d);
+}
+float sideCuts(float3 p,float d){
     // Cut into the original stem before aging. The two planes meet at
     // the deepest line. A square stop or another slope returns to air.
     [loop]for(int i=0;i<int(slashCount);i++){

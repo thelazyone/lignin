@@ -21,17 +21,5 @@ if errorlevel 1 exit /b 1
 rc /nologo /fo batch.res batch.rc
 if errorlevel 1 exit /b 1
 cl /nologo /EHsc /std:c++17 /O2 /W3 /MT main.cpp batch.res /Fe:Lignin.exe /link user32.lib gdi32.lib d3d11.lib d3dcompiler.lib /subsystem:windows
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+if errorlevel 1 exit /b 1
+call maker.cmd
